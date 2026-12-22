@@ -156,3 +156,13 @@ jobs:
           name: ${{ env.ARTIFACT_NAME }}
           path: ${{ env.REPO_NAME }}/out/Release/artifact/
           retention-days: 14
+      - name: Check that the app starts.
+        run: |
+          cd $REPO_NAME/out/Release
+          mkdir "$RUNNER_TEMP/data"
+          Telegram.app/Contents/MacOS/Telegram -workdir "$RUNNER_TEMP/data/" &
+          APP=$!
+          sleep 60
+          cat "$RUNNER_TEMP/data/log.txt"
+          kill -0 $APP
+          kill $APP
