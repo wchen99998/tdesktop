@@ -21,6 +21,7 @@ constexpr auto kPartSize = Loader::kPartSize;
 constexpr auto kPartsInSlice = 64;
 constexpr auto kInSlice = uint32(kPartsInSlice * kPartSize);
 constexpr auto kMaxPartsInHeader = 64;
+constexpr auto kMaxPartsTillHeaderDone = 256;
 constexpr auto kMaxOnlyInHeader = 80 * kPartSize;
 constexpr auto kPartsOutsideFirstSliceGood = 8;
 constexpr auto kSlicesInMemory = 2;
@@ -375,6 +376,15 @@ void Reader::Slices::headerDone(bool fromCache) {
 	if (_headerMode != HeaderMode::Unknown) {
 		return;
 	}
+	if (!isFullInHeader()) {
+		// One cache entry can't hold more, the rest is saved in slices.
+		while (_header.parts.size() > kMaxPartsInHeader) {
+			const auto last = end(_header.parts) - 1;
+			auto &slice = _data[last->first / kInSlice];
+			slice.flags |= Slice::Flag::ChangedSinceCache;
+			_header.parts.erase(last);
+		}
+	}
 	_headerMode = isFullInHeader()
 		? HeaderMode::Full
 		: computeIsGoodHeader()
@@ -407,7 +417,7 @@ int Reader::Slices::requestSliceSizesCount() const {
 
 bool Reader::Slices::headerWontBeFilled() const {
 	return headerModeUnknown()
-		&& (_header.parts.size() >= kMaxPartsInHeader);
+		&& (_header.parts.size() >= kMaxPartsTillHeaderDone);
 }
 
 void Reader::Slices::applyHeaderCacheData() {
@@ -605,7 +615,8 @@ auto Reader::Slices::fill(uint32 offset, bytes::span buffer) -> FillResult {
 			for (const auto &part : parts) {
 				const auto totalOffset = slice * kInSlice + part.first;
 				if (!_header.parts.contains(totalOffset)
-					&& _header.parts.size() < kMaxPartsInHeader) {
+					&& (_header.parts.size()
+						< kMaxPartsTillHeaderDone)) {
 					_header.addPart(totalOffset, part.second);
 				}
 			}

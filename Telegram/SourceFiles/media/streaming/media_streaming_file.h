@@ -96,6 +96,11 @@ private:
 			AVMediaType type,
 			Mode mode,
 			StartOptions options);
+		[[nodiscard]] int64 startShift(AVRational timeBase) const;
+		[[nodiscard]] std::optional<int64> findKeyframe(
+			not_null<AVFormatContext *> format,
+			const Stream &stream,
+			int64 pts);
 		void seekToPosition(
 			not_null<AVFormatContext *> format,
 			const Stream &stream,
@@ -116,6 +121,8 @@ private:
 		base::flat_map<int, std::vector<FFmpeg::Packet>> _queuedPackets;
 		int64 _offset = 0;
 		int64 _size = 0;
+		int64 _startTime = 0;
+		int _videoIndexWaitingKeyframe = -1;
 		bool _failed = false;
 		bool _readTillEnd = false;
 		std::optional<bool> _fullInCache;

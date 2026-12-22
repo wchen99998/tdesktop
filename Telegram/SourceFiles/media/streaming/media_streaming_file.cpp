@@ -18,6 +18,8 @@ constexpr auto kMaxSingleReadAmount = 8 * 1024 * 1024;
 constexpr auto kMaxQueuedPackets = 1024;
 constexpr auto kStopTimeout = crl::time(50);
 constexpr auto kMaxAbandoned = 4;
+constexpr auto kMinStartTime = int64(AV_TIME_BASE / 4);
+constexpr auto kMaxKeyframeSearch = 32 * crl::time(1000);
 constexpr auto kAbandonedCheckEach = std::chrono::milliseconds(20);
 
 std::atomic<int> Abandoned = 0;
@@ -77,13 +79,13 @@ int64_t File::Context::Seek(void *opaque, int64_t offset, int whence) {
 int File::Context::read(bytes::span buffer) {
 	Expects(_size >= _offset);
 
-	const auto amount = std::min(_size - _offset, int64(buffer.size()));
+	const auto amount = std::min({
+		_size - _offset,
+		int64(buffer.size()),
+		int64(kMaxSingleReadAmount),
+	});
 
 	if (unroll()) {
-		return AVERROR_EXTERNAL;
-	} else if (amount > kMaxSingleReadAmount) {
-		LOG(("Streaming Error: Read callback asked for too much data: %1"
-			).arg(amount));
 		return AVERROR_EXTERNAL;
 	} else if (!amount) {
 		return AVERROR_EOF;
@@ -248,12 +250,65 @@ Stream File::Context::initStream(
 	return result;
 }
 
+int64 File::Context::startShift(AVRational timeBase) const {
+	return av_rescale_q(_startTime, FFmpeg::kUniversalTimeBase, timeBase);
+}
+
+std::optional<int64> File::Context::findKeyframe(
+		not_null<AVFormatContext*> format,
+		const Stream &stream,
+		int64 pts) {
+	const auto second = FFmpeg::TimeToPts(1000, stream.timeBase);
+	const auto start = startShift(stream.timeBase) - second;
+	const auto limit = FFmpeg::TimeToPts(kMaxKeyframeSearch, stream.timeBase);
+	for (auto back = int64(0);
+		back <= limit;
+		back = back ? (back * 2) : second) {
+		const auto from = std::max(pts - back, start);
+		auto error = FFmpeg::AvErrorWrap(unlocked([&] {
+			return av_seek_frame(
+				format,
+				stream.index,
+				from,
+				AVSEEK_FLAG_BACKWARD);
+		}));
+		auto result = std::optional<int64>();
+		while (!error) {
+			auto packet = FFmpeg::Packet();
+			error = unlocked([&] {
+				return av_read_frame(format, &packet.fields());
+			});
+			if (unroll()) {
+				return std::nullopt;
+			}
+			const auto &fields = packet.fields();
+			if (error
+				|| fields.stream_index != stream.index
+				|| fields.dts == AV_NOPTS_VALUE) {
+				continue;
+			} else if (fields.dts > pts) {
+				break;
+			} else if (fields.flags & AV_PKT_FLAG_KEY) {
+				result = fields.dts;
+			}
+		}
+		if (result || from == start) {
+			return result;
+		}
+	}
+	return std::nullopt;
+}
+
 void File::Context::seekToPosition(
 		not_null<AVFormatContext*> format,
 		const Stream &stream,
 		crl::time position,
 		std::optional<int64> seekPts) {
+	const auto shift = startShift(stream.timeBase);
 	if (seekPts) {
+		if (*seekPts != AV_NOPTS_VALUE) {
+			*seekPts += shift;
+		}
 		const auto native = format->streams[stream.index];
 		const auto start = native->start_time;
 		const auto first = avformat_index_get_entry(native, 0);
@@ -279,11 +334,18 @@ void File::Context::seekToPosition(
 	//	return;
 	//}
 	//
-	const auto pts = seekPts
+	auto pts = seekPts
 		? *seekPts
-		: FFmpeg::TimeToPts(
-			std::clamp(position, crl::time(0), stream.duration - 1),
-			stream.timeBase);
+		: (shift
+			+ FFmpeg::TimeToPts(
+				std::clamp(position, crl::time(0), stream.duration - 1),
+				stream.timeBase));
+	if (_videoIndexWaitingKeyframe == stream.index) {
+		pts = findKeyframe(format, stream, pts).value_or(pts);
+		if (unroll()) {
+			return;
+		}
+	}
 	const auto error = FFmpeg::AvErrorWrap(unlocked([&] {
 		return av_seek_frame(
 			format,
@@ -307,6 +369,15 @@ std::variant<FFmpeg::Packet, FFmpeg::AvErrorWrap> File::Context::readPacket() {
 	if (unroll()) {
 		return FFmpeg::AvErrorWrap();
 	} else if (!error) {
+		auto &fields = result.fields();
+		const auto shift = startShift(
+			_format->streams[fields.stream_index]->time_base);
+		if (fields.pts != AV_NOPTS_VALUE) {
+			fields.pts -= shift;
+		}
+		if (fields.dts != AV_NOPTS_VALUE) {
+			fields.dts -= shift;
+		}
 		return result;
 	} else if (error.code() != AVERROR_EOF) {
 		logFatal(qstr("av_read_frame"), error);
@@ -346,6 +417,11 @@ void File::Context::start(StartOptions options) {
 		return logFatal(qstr("avformat_find_stream_info"), error);
 	}
 
+	if (format->start_time != AV_NOPTS_VALUE
+		&& format->start_time >= kMinStartTime) {
+		_startTime = format->start_time;
+	}
+
 	const auto mode = _delegate->fileOpenMode();
 	auto video = unlocked([&] {
 		return initStream(
@@ -367,6 +443,10 @@ void File::Context::start(StartOptions options) {
 	});
 	if (unroll()) {
 		return;
+	}
+
+	if (video.codec && (format->iformat->flags & AVFMT_TS_DISCONT)) {
+		_videoIndexWaitingKeyframe = video.index;
 	}
 
 	_reader->headerDone();
@@ -418,6 +498,11 @@ void File::Context::readNextPacket() {
 		const auto i = _queuedPackets.find(index);
 		if (i == end(_queuedPackets)) {
 			return;
+		} else if (index == _videoIndexWaitingKeyframe) {
+			if (!(packet->fields().flags & AV_PKT_FLAG_KEY)) {
+				return;
+			}
+			_videoIndexWaitingKeyframe = -1;
 		}
 		i->second.push_back(std::move(*packet));
 		if (i->second.size() == kMaxQueuedPackets) {
@@ -443,7 +528,7 @@ void File::Context::handleEndOfFile() {
 			return av_seek_frame(
 				_format.get(),
 				-1, // stream_index
-				0, // timestamp
+				_startTime, // timestamp
 				AVSEEK_FLAG_BACKWARD);
 		}));
 		if (interrupted()) {
