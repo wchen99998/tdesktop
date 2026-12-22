@@ -1216,15 +1216,23 @@ win:
 """)
 
 stage('ffmpeg', """
+win:
     git clone -b release/8.1 https://github.com/FFmpeg/FFmpeg.git ffmpeg
     cd ffmpeg
     git checkout ffe6cbcbb34c2e352d18ca16b998e4887354a418
+mac:
+version: """ + computeFileHash(os.path.join(scriptPath, '../docker/centos_env/ffmpeg-9.1.patch')) + """
+    git clone -b release/9.1 https://github.com/FFmpeg/FFmpeg.git ffmpeg
+    cd ffmpeg
+    git checkout 7b146437302f8fa39c94e26a088cc1b9ca0483fc
+common:
 depends:cache_keys/opus
 depends:patches/ffmpeg/*.patch
 win:
     for /f "delims=" %%i in ('dir /b /a-d /on ..\\patches\\ffmpeg\\*.patch') do (git apply "..\\patches\\ffmpeg\\%%i" || exit /b 1)
 mac:
-    find ../patches/ffmpeg -type f -name '*.patch' -print0 | sort -z | xargs -0 git apply
+    find ../patches/ffmpeg -type f -name '*.patch' ! -name '0002-*' ! -name '0014-*' ! -name '0018-*' ! -name '0028-*' ! -name '0029-*' ! -name '0033-*' ! -name '0037-*' ! -name '0042-*' ! -name '0069-*' ! -name '0071-*' -print0 | sort -z | xargs -0 git apply
+    git apply "$PREPARE_DIR/../docker/centos_env/ffmpeg-9.1.patch"
 win:
 depends:patches/ffmpeg.patch
     git apply ../patches/ffmpeg.patch
@@ -1276,15 +1284,28 @@ mac:
         --enable-decoder=aasc \
         --enable-decoder=ac3 \
         --enable-decoder=alac \
+        --enable-decoder=amrnb \
+        --enable-decoder=amrwb \
+        --enable-decoder=ape \
+        --enable-decoder=apv \
         --enable-decoder=av1 \
+        --enable-decoder=dca \
+        --enable-decoder=dsd_lsbf \
+        --enable-decoder=dsd_lsbf_planar \
+        --enable-decoder=dsd_msbf \
+        --enable-decoder=dsd_msbf_planar \
         --enable-decoder=eac3 \
         --enable-decoder=flac \
+        --enable-decoder=flv \
         --enable-decoder=gif \
+        --enable-decoder=h263 \
         --enable-decoder=h264 \
         --enable-decoder=hevc \
         --enable-decoder=libdav1d \
         --enable-decoder=libvpx_vp8 \
         --enable-decoder=libvpx_vp9 \
+        --enable-decoder=mjpeg \
+        --enable-decoder=mlp \
         --enable-decoder=mp1 \
         --enable-decoder=mp1float \
         --enable-decoder=mp2 \
@@ -1300,6 +1321,7 @@ mac:
         --enable-decoder=msmpeg4v3 \
         --enable-decoder=opus \
         --enable-decoder=pcm_alaw \
+        --enable-decoder=pcm_bluray \
         --enable-decoder=pcm_f32be \
         --enable-decoder=pcm_f32le \
         --enable-decoder=pcm_f64be \
@@ -1321,14 +1343,20 @@ mac:
         --enable-decoder=pcm_u32be \
         --enable-decoder=pcm_u32le \
         --enable-decoder=pcm_u8 \
+        --enable-decoder=prores \
+        --enable-decoder=truehd \
+        --enable-decoder=vc1 \
         --enable-decoder=vorbis \
         --enable-decoder=vp8 \
+        --enable-decoder=vvc \
         --enable-decoder=wavpack \
         --enable-decoder=wmalossless \
         --enable-decoder=wmapro \
         --enable-decoder=wmav1 \
         --enable-decoder=wmav2 \
         --enable-decoder=wmavoice \
+        --enable-decoder=wmv2 \
+        --enable-decoder=wmv3 \
         --enable-encoder=aac \
         --enable-encoder=libopus \
         --enable-encoder=libopenh264 \
@@ -1338,23 +1366,47 @@ mac:
         --enable-parser=aac \
         --enable-parser=aac_latm \
         --enable-parser=ac3 \
+        --enable-parser=amr \
+        --enable-parser=apv \
+        --enable-parser=av1 \
+        --enable-parser=dca \
         --enable-parser=flac \
         --enable-parser=gif \
+        --enable-parser=h263 \
         --enable-parser=h264 \
         --enable-parser=hevc \
+        --enable-parser=mjpeg \
+        --enable-parser=mlp \
         --enable-parser=mpeg4video \
         --enable-parser=mpegaudio \
         --enable-parser=mpegvideo \
         --enable-parser=opus \
+        --enable-parser=prores \
+        --enable-parser=vc1 \
         --enable-parser=vorbis \
+        --enable-parser=vvc \
         --enable-demuxer=aac \
+        --enable-demuxer=ac3 \
+        --enable-demuxer=aiff \
+        --enable-demuxer=amr \
+        --enable-demuxer=ape \
+        --enable-demuxer=asf \
+        --enable-demuxer=avi \
+        --enable-demuxer=caf \
+        --enable-demuxer=dsf \
+        --enable-demuxer=eac3 \
         --enable-demuxer=flac \
+        --enable-demuxer=flv \
         --enable-demuxer=gif \
         --enable-demuxer=matroska \
         --enable-demuxer=mov \
         --enable-demuxer=mp3 \
+        --enable-demuxer=mpegps \
+        --enable-demuxer=mpegts \
+        --enable-demuxer=mpegvideo \
         --enable-demuxer=ogg \
         --enable-demuxer=wav \
+        --enable-demuxer=wv \
         --enable-muxer=mp4 \
         --enable-muxer=opus \
         --enable-muxer=wav \
@@ -1396,6 +1448,9 @@ mac:
 """)
 
 stage('libheif', """
+mac:
+depends:cache_keys/ffmpeg
+common:
 depends:patches/libheif.patch
     git clone -b v1.23.7 https://github.com/strukturag/libheif.git
     cd libheif
@@ -1800,6 +1855,9 @@ win:
 """)
 
 stage('tg_owt', """
+mac:
+depends:cache_keys/ffmpeg
+common:
     git clone https://github.com/desktop-app/tg_owt.git
     cd tg_owt
     git checkout b0f60203a4348eb4062346a18276170a499f9234
