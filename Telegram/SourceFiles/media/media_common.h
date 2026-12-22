@@ -14,6 +14,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 namespace Media {
 
+inline constexpr auto kMaxFrameArea = 8192 * 4352;
+
 enum class RepeatMode {
 	None,
 	One,

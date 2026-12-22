@@ -13,6 +13,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ffmpeg/ffmpeg_frame_generator.h"
 #include "ffmpeg/ffmpeg_utility.h"
 #include "lottie/lottie_frame_generator.h"
+#include "media/media_common.h"
 #include "ui/rect.h"
 
 #include <crl/crl_async.h>
@@ -46,7 +47,6 @@ constexpr auto kWebmStickerCrfLadder = std::array<std::optional<int>, 6>{
 	63,
 };
 constexpr auto kMaxSourceSize = 1000 * int64(1024) * 1024;
-constexpr auto kMaxTranscodeArea = 4096 * int64(4096);
 constexpr auto kAudioFrequency = 48'000;
 constexpr auto kAudioBitratePerChannel = 64'000;
 constexpr auto kStaleTempTimeout = 24 * 60 * 60;
@@ -2283,7 +2283,7 @@ struct TranscodeAttempt {
 		decoder = MakeCodecPointer({
 			.parameters = inVideoStream->codecpar,
 			.timeBase = inVideoStream->time_base,
-			.videoMaxArea = kMaxTranscodeArea,
+			.videoMaxArea = kMaxFrameArea,
 		});
 		if (!decoder) {
 			return {};

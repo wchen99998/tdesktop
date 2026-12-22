@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #pragma once
 
 #include "data/data_audio_msg_id.h"
+#include "media/media_common.h"
 #include "ui/image/image_prepare.h"
 #include "ui/rect_part.h"
 
@@ -23,7 +24,7 @@ bool SupportsSpeedControl();
 
 namespace Streaming {
 
-inline constexpr auto kMaxFrameArea = 3840 * 2160;
+using Media::kMaxFrameArea;
 
 inline bool SupportsSpeedControl() {
 	return Media::Audio::SupportsSpeedControl();

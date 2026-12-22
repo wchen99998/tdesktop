@@ -18,11 +18,10 @@ namespace {
 
 constexpr auto kSkipInvalidDataPackets = 10;
 constexpr auto kMaxInlineArea = 1280 * 720;
-constexpr auto kMaxSendingArea = 3840 * 2160; // usual 4K
 
 [[nodiscard]] auto MaxAreaForMode(ReaderImplementation::Mode mode) {
 	return (mode == ReaderImplementation::Mode::Inspecting)
-		? kMaxSendingArea
+		? kMaxFrameArea
 		: kMaxInlineArea;
 }
 

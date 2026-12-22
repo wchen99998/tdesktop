@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "ffmpeg/ffmpeg_bytes_io_wrap.h"
 #include "ffmpeg/ffmpeg_utility.h"
+#include "media/media_common.h"
 
 namespace Media::Video {
 namespace {
@@ -16,7 +17,6 @@ namespace {
 using namespace FFmpeg;
 
 constexpr auto kForwardDecodeWindow = crl::time(3000);
-constexpr auto kMaxDecodeArea = 4096 * int64(4096);
 
 struct Source {
 	ReadFileWrap fileWrap;
@@ -85,7 +85,7 @@ struct Source {
 		source.codec = MakeCodecPointer({
 			.parameters = source.videoStream->codecpar,
 			.timeBase = source.videoStream->time_base,
-			.videoMaxArea = kMaxDecodeArea,
+			.videoMaxArea = kMaxFrameArea,
 		});
 		if (!source.codec) {
 			return false;
