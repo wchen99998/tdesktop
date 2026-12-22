@@ -18,6 +18,23 @@ namespace {
 
 constexpr auto kSkipInvalidDataPackets = 10;
 
+void FillMissingPts(Stream &stream) {
+	const auto frame = stream.decodedFrame.get();
+	if (FramePts(stream) == AV_NOPTS_VALUE) {
+		frame->pts = stream.nextFramePts;
+	}
+	const auto pts = FramePts(stream);
+	const auto duration = (frame->nb_samples > 0 && frame->sample_rate > 0)
+		? av_rescale_q(
+			frame->nb_samples,
+			AVRational{ 1, frame->sample_rate },
+			stream.timeBase)
+		: frame->duration;
+	stream.nextFramePts = (pts != AV_NOPTS_VALUE)
+		? (pts + duration)
+		: AV_NOPTS_VALUE;
+}
+
 } // namespace
 
 int64 FramePts(const Stream &stream) {
@@ -97,8 +114,10 @@ FFmpeg::AvErrorWrap ReadNextFrame(Stream &stream) {
 		error = avcodec_receive_frame(
 			stream.codec.get(),
 			stream.decodedFrame.get());
-		if (!error
-			|| error.code() != AVERROR(EAGAIN)
+		if (!error) {
+			FillMissingPts(stream);
+			return error;
+		} else if (error.code() != AVERROR(EAGAIN)
 			|| stream.queue.empty()) {
 			return error;
 		}

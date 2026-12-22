@@ -35,6 +35,7 @@ struct Stream {
 	FFmpeg::FramePointer transferredFrame;
 	std::deque<FFmpeg::Packet> queue;
 	int invalidDataPackets = 0;
+	int64 nextFramePts = AV_NOPTS_VALUE;
 
 	// Audio only.
 	int frequency = 0;
