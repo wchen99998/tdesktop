@@ -52,7 +52,7 @@ AudioMsgId AudioMsgId::ForVideo() {
 void AudioMsgId::setTypeFromAudio() {
 	if (_audio->isVoiceMessage() || _audio->isVideoMessage()) {
 		_type = Type::Voice;
-	} else if (_audio->isVideoFile()) {
+	} else if (_audio->isPlayedAsVideo()) {
 		_type = Type::Video;
 	} else if (_audio->isAudioFile()) {
 		_type = Type::Song;

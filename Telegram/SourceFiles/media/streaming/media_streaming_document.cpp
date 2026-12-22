@@ -249,7 +249,7 @@ bool Document::checkSwitchToLowerQuality() {
 void Document::handleError(Error &&error) {
 	if (_document) {
 		const auto failedVideo = (error == Error::NotStreamable)
-			&& (_document->isVideoFile() || _document->isAnimation());
+			&& (_document->isPlayedAsVideo() || _document->isAnimation());
 		if (error == Error::NotStreamable) {
 			_document->setNotSupportsStreaming();
 		} else if (error == Error::OpenFailed) {

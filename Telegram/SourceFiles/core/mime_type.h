@@ -92,6 +92,7 @@ struct LaunchType {
 [[nodiscard]] QString FileExtension(const QString &filepath);
 [[nodiscard]] NameType DetectNameType(const QString &filepath);
 [[nodiscard]] bool NameTypeAllowsThumbnail(NameType type);
+[[nodiscard]] bool NameIsPlayable(const QString &filepath);
 [[nodiscard]] LaunchType DetectLaunchType(const QString &filepath);
 
 } // namespace Core

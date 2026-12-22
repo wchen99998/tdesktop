@@ -881,6 +881,8 @@ void Document::draw(
 				? sti->historyFileThumbWaiting
 				: (radial || _data->loading())
 				? sti->historyFileThumbCancel
+				: _dataMedia->canBePlayed()
+				? sti->historyFileThumbPlay
 				: sti->historyFileThumbDownload;
 			const auto previous = _data->waitingForAlbum()
 				? &sti->historyFileThumbCancel
@@ -1322,7 +1324,8 @@ void Document::ensureDataMediaCreated() const {
 
 bool Document::downloadInCorner() const {
 	return !_hideCornerDownload
-		&& _data->isAudioFile()
+		&& (_data->isAudioFile()
+			|| (_data->isPlayedAsVideo() && !Has<HistoryDocumentThumbed>()))
 		&& _realParent->allowsMediaDownloadControls()
 		&& _data->canBeStreamed()
 		&& !_data->inappPlaybackFailed();

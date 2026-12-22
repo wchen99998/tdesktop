@@ -270,10 +270,11 @@ NameType DetectNameType(const QString &filepath) {
 afdesign ai avif bmp dng gif heic icns ico jfif jpeg jpg jpg-large jxl nef \
 png png-large psd qoi raw sketch svg tga tif tiff webp"_q);
 	static const auto kVideo = SplitExtensions(u"\
-3g2 3gp 3gpp aep avi flv h264 m4s m4v mkv mov mp4 mpeg mpg ogv srt tgs tgv \
-vob webm wmv"_q);
+3g2 3gp 3gpp aep asf avi divx f4v flv h264 m2t m2ts m4s m4v mkv mov mp4 mpe \
+mpeg mpg ogv qt srt tgs tgv vob webm wmv"_q);
 	static const auto kAudio = SplitExtensions(u"\
-aac ac3 aif amr caf cda cue flac m4a m4b mid midi mp3 ogg opus wav wma"_q);
+aac ac3 aif aiff amr ape caf cda cue dsf eac3 ec3 flac m4a m4b m4r mid \
+midi mka mp2 mp3 oga ogg opus wav weba wma wv"_q);
 	static const auto kDocument = SplitExtensions(u"\
 pdf doc docx ppt pptx pps ppsx xls xlsx txt rtf odt ods odp csv text log tl \
 tex xspf xml djvu diag ps ost kml pub epub mobi cbr cbz fb2 prc ris pem p7b \
@@ -345,6 +346,16 @@ bool NameTypeAllowsThumbnail(NameType type) {
 		|| type == NameType::Audio
 		|| type == NameType::Document
 		|| type == NameType::ThemeFile;
+}
+
+bool NameIsPlayable(const QString &filepath) {
+	static const auto kNotPlayable = SplitExtensions(u"\
+aep cda cue h264 m4s mid midi ogv srt tgs tgv"_q);
+	const auto type = DetectNameType(filepath);
+	const auto extension = FileExtension(filepath).toLower();
+	return (type == NameType::Video || type == NameType::Audio)
+		? !kNotPlayable.contains(extension)
+		: (extension == u"ts"_q || extension == u"mts"_q);
 }
 
 LaunchType DetectLaunchType(const QString &filepath) {

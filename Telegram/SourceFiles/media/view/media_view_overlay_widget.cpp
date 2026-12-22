@@ -5570,7 +5570,7 @@ bool OverlayWidget::createStreamingObjects() {
 	_streamed->withSound = video
 		&& !video->isSilentVideo()
 		&& (_document->isAudioFile()
-			|| _document->isVideoFile()
+			|| _document->isPlayedAsVideo()
 			|| _document->isVoiceMessage()
 			|| _document->isVideoMessage());
 	if (streamingRequiresControls()) {
@@ -5600,7 +5600,7 @@ void OverlayWidget::updatePowerSaveBlocker(
 	Expects(_streamed != nullptr);
 
 	const auto block = (_document != nullptr)
-		&& _document->isVideoFile()
+		&& _document->isPlayedAsVideo()
 		&& !IsPausedOrPausing(state.state)
 		&& !IsStoppedOrStopping(state.state);
 
@@ -8957,7 +8957,8 @@ void OverlayWidget::updateOver(QPoint pos) {
 			updateOverState(Over::Video);
 		} else if (_streamed
 			&& _document
-			&& (_document->isVideoFile() || _document->isVideoMessage())) {
+			&& (_document->isPlayedAsVideo()
+				|| _document->isVideoMessage())) {
 			updateOverState(Over::Video);
 		} else if (!_streamed && _document && !_documentMedia->loaded()) {
 			updateOverState(Over::Icon);

@@ -1695,7 +1695,7 @@ void Pip::updatePlaybackState() {
 }
 
 void Pip::updatePowerSaveBlocker(const Player::TrackState &state) {
-	const auto block = _data->isVideoFile()
+	const auto block = _data->isPlayedAsVideo()
 		&& !IsPausedOrPausing(state.state)
 		&& !IsStoppedOrStopping(state.state);
 	base::UpdatePowerSaveBlocker(

@@ -52,6 +52,7 @@ namespace {
 constexpr auto kDefaultCoverThumbnailSize = 100;
 constexpr auto kMaxAllowedPreloadPrefix = 6 * 1024 * 1024;
 constexpr auto kDefaultWebmEmojiSize = 100;
+constexpr auto kMinTransportStreamSize = 1024 * 1024; // or TypeScript
 constexpr auto kDefaultWebmStickerLargerSize = kStickerSideSize;
 
 const auto kLottieStickerDimensions = QSize(
@@ -1189,6 +1190,11 @@ void DocumentData::setFileName(const QString &remoteFileName) {
 		}
 	}
 	_nameType = Core::DetectNameType(_filename);
+	if (Core::NameIsPlayable(_filename)) {
+		_flags |= Flag::PlayableName;
+	} else {
+		_flags &= ~Flag::PlayableName;
+	}
 }
 
 bool DocumentData::enforceNameType(Core::NameType nameType) {
@@ -1738,13 +1744,16 @@ bool DocumentData::useStreamingLoader() const {
 		return info->isWebm();
 	}
 	return isAnimation()
-		|| isVideoFile()
+		|| isPlayedAsVideo()
 		|| isAudioFile()
 		|| isVoiceMessage();
 }
 
 bool DocumentData::canBeStreamed() const {
-	return hasRemoteLocation() && supportsStreaming();
+	const auto refused = (_flags & kStreamingSupportedMask)
+		== kStreamingSupportedNo;
+	return hasRemoteLocation()
+		&& (supportsStreaming() || (isPlayedAsVideo() && !refused));
 }
 
 void DocumentData::setInappPlaybackFailed() {
@@ -1949,7 +1958,10 @@ bool DocumentData::isSongWithCover() const {
 bool DocumentData::isAudioFile() const {
 	if (isVoiceMessage() || isVideoFile()) {
 		return false;
-	} else if (isSong()) {
+	} else if (isSong()
+		|| (type == FileDocument
+			&& _nameType == Core::NameType::Audio
+			&& (_flags & Flag::PlayableName))) {
 		return true;
 	}
 	const auto prefix = u"audio/"_q;
@@ -1974,6 +1986,16 @@ bool DocumentData::isSharedMediaMusic() const {
 
 bool DocumentData::isVideoFile() const {
 	return (type == VideoDocument);
+}
+
+bool DocumentData::isPlayedAsVideo() const {
+	return isVideoFile()
+		|| (type == FileDocument
+			&& (_flags & Flag::PlayableName)
+			&& (_nameType != Core::NameType::Audio)
+			&& (_nameType == Core::NameType::Video
+				|| size >= kMinTransportStreamSize)
+			&& !isAnimation());
 }
 
 bool DocumentData::isSilentVideo() const {

@@ -127,7 +127,7 @@ void finish(not_null<Audio::Instance*> instance) {
 void SaveLastPlaybackPosition(
 		not_null<DocumentData*> document,
 		const TrackState &state) {
-	const auto limit = document->isVideoFile()
+	const auto limit = document->isPlayedAsVideo()
 		? kMinLengthForSavePositionVideo
 		: kMinLengthForSavePositionMusic;
 	const auto time = (state.position == kTimeUnknown
