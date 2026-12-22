@@ -224,18 +224,25 @@ QImage ConvertFrame(
 			return QImage();
 		}
 
-		// AV_NUM_DATA_POINTERS defined in AVFrame struct
-		uint8_t *data[AV_NUM_DATA_POINTERS] = { storage.bits(), nullptr };
-		int linesize[AV_NUM_DATA_POINTERS] = { int(storage.bytesPerLine()), 0 };
+		const auto to = FFmpeg::MakeFramePointer();
+		to->width = resize.width();
+		to->height = resize.height();
+		to->format = format;
+		to->data[0] = storage.bits();
+		to->linesize[0] = storage.bytesPerLine();
+		to->buf[0] = av_buffer_create(
+			to->data[0],
+			storage.sizeInBytes(),
+			[](void*, uint8_t*) {},
+			nullptr,
+			0);
 
-		sws_scale(
-			stream.swscale.get(),
-			frame->data,
-			frame->linesize,
-			0,
-			frame->height,
-			data,
-			linesize);
+		const auto error = FFmpeg::AvErrorWrap(
+			sws_scale_frame(stream.swscale.get(), to.get(), frame));
+		if (error) {
+			LogError(u"sws_scale_frame"_q, error);
+			return QImage();
+		}
 
 		if (frame->format == AV_PIX_FMT_YUVA420P) {
 			FFmpeg::PremultiplyInplace(storage);

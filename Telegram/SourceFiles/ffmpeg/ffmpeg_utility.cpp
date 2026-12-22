@@ -50,6 +50,7 @@ constexpr auto kAvioBlockSize = 4096;
 constexpr auto kMaxFrameStorageBytes = 144 * 1024 * 1024;
 constexpr auto kMaxPixelsPaddingRatio = 32;
 constexpr auto kMaxPixelsFixedPadding = 64 * 1024;
+constexpr auto kMultiThreadScaleMinArea = 2560 * 1440;
 constexpr auto kTimeUnknown = std::numeric_limits<crl::time>::min();
 constexpr auto kDurationMax = crl::time(std::numeric_limits<int>::max());
 
@@ -620,7 +621,8 @@ SwscalePointer MakeSwscalePointer(
 		int srcFormat,
 		QSize dstSize,
 		int dstFormat,
-		SwscalePointer *existing) {
+		SwscalePointer *existing,
+		int threads) {
 	// We have to use custom caching for SwsContext, because
 	// sws_getCachedContext checks passed flags with existing context flags,
 	// and re-creates context if they're different, but in the process of
@@ -640,36 +642,44 @@ SwscalePointer MakeSwscalePointer(
 		return SwscalePointer();
 	}
 
-	const auto result = sws_getCachedContext(
-		existing ? existing->release() : nullptr,
-		srcSize.width(),
-		srcSize.height(),
-		AVPixelFormat(srcFormat),
-		dstSize.width(),
-		dstSize.height(),
-		AVPixelFormat(dstFormat),
-		0,
-		nullptr,
-		nullptr,
-		nullptr);
-	if (!result) {
-		LogError(u"sws_getCachedContext"_q);
-	}
-	return SwscalePointer(
-		result,
+	auto result = SwscalePointer(
+		sws_alloc_context(),
 		{ srcSize, srcFormat, dstSize, dstFormat });
+	if (!result) {
+		LogError(u"sws_alloc_context"_q);
+		return SwscalePointer();
+	}
+	result->src_w = srcSize.width();
+	result->src_h = srcSize.height();
+	result->src_format = srcFormat;
+	result->dst_w = dstSize.width();
+	result->dst_h = dstSize.height();
+	result->dst_format = dstFormat;
+	result->flags = 0;
+	result->threads = threads;
+
+	const auto error = AvErrorWrap(
+		sws_init_context(result.get(), nullptr, nullptr));
+	if (error) {
+		LogError(u"sws_init_context"_q, error);
+		return SwscalePointer();
+	}
+	return result;
 }
 
 SwscalePointer MakeSwscalePointer(
 		not_null<AVFrame*> frame,
 		QSize resize,
 		SwscalePointer *existing) {
+	const auto threaded = OptionFFmpegMultiThread.value()
+		&& (frame->width * frame->height >= kMultiThreadScaleMinArea);
 	return MakeSwscalePointer(
 		QSize(frame->width, frame->height),
 		frame->format,
 		resize,
 		AV_PIX_FMT_BGRA,
-		existing);
+		existing,
+		threaded ? std::max(OptionFFmpegThreadCount.value(), 0) : 1);
 }
 
 void SwresampleDeleter::operator()(SwrContext *value) {
