@@ -186,6 +186,7 @@ envForThirdPartyKey = hashlib.sha1(envForThirdPartyKeyString.encode('utf-8')).he
 modifiedEnv = os.environ.copy()
 if mac and macRelease:
     modifiedEnv.pop('TOOLCHAINS', None)
+if mac:
     modifiedEnv['PREPARE_DIR'] = scriptPath
 for key in environment:
     modifiedEnv[key] = environment[key]
