@@ -1279,6 +1279,7 @@ mac:
         --enable-hwaccel=mpeg1_videotoolbox \
         --enable-hwaccel=mpeg2_videotoolbox \
         --enable-hwaccel=mpeg4_videotoolbox \
+        --enable-bsf=extract_extradata \
         --enable-decoder=aac \
         --enable-decoder=aac_fixed \
         --enable-decoder=aac_latm \
@@ -1320,6 +1321,7 @@ mac:
         --enable-decoder=mpeg4 \
         --enable-decoder=msmpeg4v2 \
         --enable-decoder=msmpeg4v3 \
+        --enable-decoder=mss2 \
         --enable-decoder=opus \
         --enable-decoder=pcm_alaw \
         --enable-decoder=pcm_bluray \
@@ -1356,6 +1358,7 @@ mac:
         --enable-decoder=wmav1 \
         --enable-decoder=wmav2 \
         --enable-decoder=wmavoice \
+        --enable-decoder=wmv1 \
         --enable-decoder=wmv2 \
         --enable-decoder=wmv3 \
         --enable-encoder=aac \
