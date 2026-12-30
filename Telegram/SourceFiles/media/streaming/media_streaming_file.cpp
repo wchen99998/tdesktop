@@ -346,17 +346,22 @@ void File::Context::seekToPosition(
 			return;
 		}
 	}
-	const auto error = FFmpeg::AvErrorWrap(unlocked([&] {
-		return av_seek_frame(
-			format,
-			stream.index,
-			pts,
-			AVSEEK_FLAG_BACKWARD);
-	}));
-	if (!error) {
-		return;
+	const auto seek = [&](int64 target) {
+		return FFmpeg::AvErrorWrap(unlocked([&] {
+			return av_seek_frame(
+				format,
+				stream.index,
+				target,
+				AVSEEK_FLAG_BACKWARD);
+		}));
+	};
+	auto error = seek(pts);
+	if (error && !unroll()) {
+		error = seek(shift); // The index may be broken, skip from the start.
 	}
-	return logFatal(qstr("av_seek_frame"), error);
+	if (error) {
+		logFatal(qstr("av_seek_frame"), error);
+	}
 }
 
 std::variant<FFmpeg::Packet, FFmpeg::AvErrorWrap> File::Context::readPacket() {
