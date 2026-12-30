@@ -72,6 +72,9 @@ FFmpeg::AvErrorWrap ProcessPacket(Stream &stream, FFmpeg::Packet &&packet) {
 		packet = FFmpeg::Packet();
 	});
 
+	if (stream.nextFramePts == AV_NOPTS_VALUE) {
+		stream.nextFramePts = native->pts;
+	}
 	error = avcodec_send_packet(
 		stream.codec.get(),
 		native->data ? native : nullptr); // Drain on eof.
